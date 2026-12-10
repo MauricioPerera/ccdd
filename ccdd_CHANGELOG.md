@@ -7,6 +7,15 @@ referencia**. La spec publicada es `ccdd_spec_v0.3.md` (v0.1 y v0.2 se conservan
 
 ## v0.3 — Draft
 
+### Cierres de 2ª revisión adversaria (fronteras L1/L2/L3)
+- **`safe_path()`** contra path traversal (`../`) en `source.path` y `schema_path` en L1/L2/L3.
+- **`verify_expected_hashes()`** obligatorio en `lint` (salvo bootstrap `init`), en `diff` (`R4`: falta `expected-hashes.json` o estático no crítico modificado sin re-firmar) y en preflight de `assemble`/`export`.
+- **`R5` ampliada** a slots `runtime` (warning `runtime-in-critical-zone` en `lint`) y a reordenamientos de slots no confiables antes de un crítico en `slots[]`.
+- **`R6` fail-closed** ante archivo faltante en `head`.
+- **`R9` ampliada** con `guardrail_fingerprint()` (definición canónica + SHA-256 de `schema_path`) y target `__guardrail__:<id>` en `attest`.
+- **`cmd_export`** ahora ejecuta `run_guardrails()` fail-closed (`exit 3`), aísla `dynamic`/`runtime` fuera de `role: system` (`<untrusted_slot>` / `<runtime_slot>` con cierre neutralizado) y neutraliza `<<...>>` en `assemble`/`export --format text`.
+- **11 tests nuevos** en `ccdd_reference/tests/test_ccdd_hardening.py` (total: 62 tests).
+
 ### Correcciones de una revisión adversaria externa
 Una pasada independiente (clonar el remoto, leer el código, correr la suite) encontró 4
 inconsistencias de documentación —drift entre los docs y el código— y un hueco de test:
