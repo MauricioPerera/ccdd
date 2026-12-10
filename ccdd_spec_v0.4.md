@@ -258,7 +258,7 @@ Una implementación conforme **NO DEBE** afirmar que aborda:
 
 ## 7. Implementación de referencia y ecosistema
 
-Implementado y verificado en la referencia (`ccdd_reference/`, 77 tests <!-- ccdd:test-count=77 -->):
+Implementado y verificado en la referencia (`ccdd_reference/`, 81 tests <!-- ccdd:test-count=81 -->):
 - **Núcleo `ccdd.py` (v0.4.0):** L1/L2/L3, tokenizador enchufable (`tiktoken` con fallback `chars4`), `safe_path`, `expected-hashes.json` obligatorio, gate `R1–R9` endurecido, atestaciones Ed25519 con expiración UTC firmada (`--expires-days`/`--expires-at`), revocación criptográfica (`revoke` / `revoked.json`), `export` con aislamiento L3, historial multi-turno (`--history`) y *cache breakpoints* (`--cache-control`).
 - **Orquestador CI (`ci_gate.py`):** ejecuta `L1 -> L2 -> L3` con 0 LLMs y genera el paquete frío (`goldfish-packet.json` / `goldfish-prompt.txt`) únicamente cuando falta firma humana (`NEEDS_HUMAN_ATTESTATION`).
 - **Panel consultivo en frío (`goldfish_runner.py`):** ejecuta en paralelo revisores EGM Goldfish (`egm-design` + `egm-comprehension`) sobre endpoints OpenAI-compatibles o `--provider mock`, con degradación a `UNKNOWN` y marca explícita `advisory_only: true`, `authoritative: false`.

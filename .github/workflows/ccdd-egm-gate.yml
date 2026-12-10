@@ -1,0 +1,121 @@
+name: CCDD + EGM Goldfish Gate
+
+on:
+  pull_request:
+    paths:
+      - "ccdd_reference/contracts/support-agent/**"
+      - "ccdd_reference/contracts/goldfish-auditor/**"
+      - "ccdd_reference/ccdd.py"
+      - "ccdd_reference/ci_gate.py"
+      - "ccdd_reference/goldfish_runner.py"
+      - "ccdd_context.schema.json"
+      - "pyproject.toml"
+      - ".github/workflows/ccdd-egm-gate.yml"
+  workflow_dispatch:
+    inputs:
+      baseline_dir:
+        description: "Directorio del contrato baseline"
+        required: false
+        default: "ccdd_reference/contracts/support-agent"
+      head_dir:
+        description: "Directorio del contrato head a evaluar"
+        required: false
+        default: "ccdd_reference/contracts/support-agent"
+      goldfish_dir:
+        description: "Directorio del contrato de aislamiento Goldfish"
+        required: false
+        default: "ccdd_reference/contracts/goldfish-auditor"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ccdd-egm-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CCDD package with tiktoken
+        run: pip install ".[tiktoken]"
+
+      - name: Resolve baseline and head contract paths
+        id: paths
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_TMP="${{ runner.temp }}/ccdd-baseline"
+            mkdir -p "$BASE_TMP"
+            git archive "${{ github.event.pull_request.base.sha }}" ccdd_reference/contracts/support-agent | tar -x -C "$BASE_TMP"
+            echo "baseline=${BASE_TMP}/ccdd_reference/contracts/support-agent" >> "$GITHUB_OUTPUT"
+            echo "head=ccdd_reference/contracts/support-agent" >> "$GITHUB_OUTPUT"
+            echo "goldfish=ccdd_reference/contracts/goldfish-auditor" >> "$GITHUB_OUTPUT"
+          else
+            echo "baseline=${{ inputs.baseline_dir }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ inputs.head_dir }}" >> "$GITHUB_OUTPUT"
+            echo "goldfish=${{ inputs.goldfish_dir }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run CCDD L1/L2/L3 + Goldfish packet gate
+        id: gate
+        continue-on-error: true
+        run: |
+          ccdd-ci-gate \
+            --baseline "${{ steps.paths.outputs.baseline }}" \
+            --head "${{ steps.paths.outputs.head }}" \
+            --goldfish-contract "${{ steps.paths.outputs.goldfish }}" \
+            --out-dir ci-artifacts
+
+      - name: Run advisory EGM Goldfish panel (optional)
+        if: steps.gate.outputs.goldfish_ready == 'true' && (vars.CCDD_LLM_BASE_URL != '' || secrets.CCDD_LLM_API_KEY != '')
+        continue-on-error: true
+        env:
+          CCDD_LLM_BASE_URL: ${{ vars.CCDD_LLM_BASE_URL }}
+          CCDD_LLM_MODEL: ${{ vars.CCDD_LLM_MODEL }}
+          CCDD_LLM_API_KEY: ${{ secrets.CCDD_LLM_API_KEY }}
+        run: |
+          ccdd-goldfish \
+            --packet ci-artifacts/goldfish-packet.json \
+            --out-dir ci-artifacts
+
+      - name: Upload CI gate artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccdd-egm-ci-artifacts
+          path: ci-artifacts/
+          retention-days: 14
+
+      - name: Comment PR with CCDD + Goldfish summary
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summaryPath = 'ci-artifacts/ci-summary.md';
+            if (!fs.existsSync(summaryPath)) return;
+            let body = fs.readFileSync(summaryPath, 'utf8');
+            const advisoryPath = 'ci-artifacts/goldfish-advisory.md';
+            if (fs.existsSync(advisoryPath)) {
+              body += '\n---\n\n' + fs.readFileSync(advisoryPath, 'utf8');
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+      - name: Enforce CCDD gate verdict
+        if: steps.gate.outcome != 'success'
+        run: |
+          echo "CCDD + EGM gate failed with status: ${{ steps.gate.outputs.status }}"
+          exit 1

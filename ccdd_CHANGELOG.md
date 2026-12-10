@@ -17,7 +17,8 @@ referencia**. La spec publicada es `ccdd_spec_v0.4.md` (v0.1, v0.2 y v0.3 se con
 - **`ccdd.py` v0.4.0:** tokenizador enchufable (`--tokenizer auto|tiktoken|chars4`, `CCDD_TOKENIZER`) con truncamiento seguro UTF-8, `revoke`, `--expires-days`/`--expires-at`, `--now`, `--history`, `--cache-control` y catálogo `spec` v0.4.0.
 - **`ci_gate.py`:** orquestador determinista `L1 -> L2 -> L3` con 0 LLMs que prepara el paquete frío (`goldfish-packet.json` / `goldfish-prompt.txt`) únicamente cuando falta firma humana (`NEEDS_HUMAN_ATTESTATION`).
 - **`goldfish_runner.py`:** ejecutor consultivo multi-persona (`egm-design` + `egm-comprehension`, compatible OpenAI/LM Studio/Ollama y `--provider mock`, degradación a `UNKNOWN`, `advisory_only: true`).
-- **15 tests nuevos** en `ccdd_reference/tests/test_ccdd_v04.py` (total: 77 tests).
+- **Empaquetado y workflow CI:** `pyproject.toml` (entrypoints `ccdd`, `ccdd-ci-gate`, `ccdd-goldfish` + esquema embebido en `ccdd_reference/ccdd_context.schema.json`), contrato `ccdd_reference/contracts/goldfish-auditor/` y `.github/workflows/ccdd-egm-gate.yml`.
+- **19 tests nuevos** en `ccdd_reference/tests/test_ccdd_v04.py` (15) y `ccdd_reference/tests/test_cli_packaging.py` (4) (total: 81 tests).
 
 ---
 

@@ -118,7 +118,7 @@ como regresión. Por eso el LLM **informa pero no decide**, y el gate exige la f
 
 ## Tests
 
-Suite con `unittest` (stdlib). 77 tests <!-- ccdd:test-count=77 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3 + hardening adversario + v0.4/CI/Goldfish,
+Suite con `unittest` (stdlib). 81 tests <!-- ccdd:test-count=81 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3 + hardening adversario + v0.4/CI/Goldfish + empaquetado CLI,
 incluida la firma de atestaciones y la defensa contra suplantación) que mapean cada escenario
 a una cláusula de la spec:
 
@@ -152,11 +152,16 @@ registro de revisores (auto-registro bloqueado / cambio atestado / génesis).
 ## Mapa de archivos
 
 ```
-ccdd.py                               CLI: init (scaffold) + lint (L1) + diff (L2) + keygen/attest (v0.3) + assemble (L3)
-                                      + export (a openai/anthropic/text) + spec (catálogo de reglas)
+ccdd.py                               CLI: init (scaffold) + lint (L1) + diff (L2) + keygen/attest/revoke (v0.4) + assemble (L3)
+                                      + export (a openai/anthropic/text, --history, --cache-control) + spec (catálogo de reglas)
                                       reviewers.json (claves públicas, versionado) lo genera keygen;
                                       attestations.json (firmadas, versionado) lo genera attest;
+                                      revoked.json (revocaciones, versionado) lo genera revoke;
                                       *.key (claves privadas) NO se versiona
+ci_gate.py                            orquestador determinista L1 -> L2 -> L3 + paquete frío Goldfish (`ccdd-ci-gate`)
+goldfish_runner.py                    ejecutor advisory multi-persona EGM Goldfish (`ccdd-goldfish`)
+__init__.py / ccdd_context.schema.json paquete instalable vía `pyproject.toml` (`ccdd`, `ccdd-ci-gate`, `ccdd-goldfish`)
+contracts/goldfish-auditor/           contrato de aislamiento para auditoría en frío EGM Goldfish
 contracts/support-agent/              contrato base (la "baseline")
   context.yaml                        el contrato de contexto
   env.txt / system.txt / policies.txt slots estáticos (firmados)
