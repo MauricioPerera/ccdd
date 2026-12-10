@@ -105,12 +105,95 @@ def valid_signers(entries, registry: dict, target: str, content_hash: str) -> se
     return signers
 
 
+def safe_path(contract_dir: Path, rel_path: str) -> Path:
+    """Resuelve una ruta relativa asegurando que no escape del directorio del contrato."""
+    base = contract_dir.resolve()
+    target = (contract_dir / rel_path).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"ruta fuera del contrato: {rel_path}")
+    return target
+
+
 def read_static(contract_dir: Path, slot: dict) -> str:
-    return (contract_dir / slot["source"]["path"]).read_text(encoding="utf-8")
+    return safe_path(contract_dir, slot["source"]["path"]).read_text(encoding="utf-8")
+
+
+def compute_static_hashes(contract_dir: Path, slots: list[dict]) -> tuple[dict[str, str], list[str]]:
+    """Calcula hashes SHA-256 de estáticos sign:true y reporta archivos faltantes o rutas fuera del contrato."""
+    hashes: dict[str, str] = {}
+    errors: list[str] = []
+    for s in slots:
+        if s.get("source", {}).get("type") != "static":
+            continue
+        rel = s["source"]["path"]
+        try:
+            fp = safe_path(contract_dir, rel)
+        except ValueError as exc:
+            errors.append(f"[slot {s['id']}] {exc}")
+            continue
+        if not fp.exists():
+            errors.append(f"[slot {s['id']}] falta el archivo {rel}")
+            continue
+        if s["source"].get("sign"):
+            hashes[s["id"]] = sha256(fp.read_text(encoding="utf-8"))
+    return hashes, errors
+
+
+def verify_expected_hashes(contract_dir: Path, slots: list[dict], only_non_critical: bool = False) -> list[str]:
+    """Verifica expected-hashes.json cuando hay slots estáticos con sign:true."""
+    hashes, file_errors = compute_static_hashes(contract_dir, slots)
+    if file_errors and not only_non_critical:
+        return file_errors
+    signed_slots = [s for s in slots if s.get("source", {}).get("type") == "static" and s.get("source", {}).get("sign")]
+    if not signed_slots:
+        return []
+    hp = contract_dir / "expected-hashes.json"
+    if not hp.exists():
+        return ["[firmas] falta expected-hashes.json para slot(s) firmado(s) (firmar con: lint --sign)"]
+    try:
+        expected = json.loads(hp.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return ["[firmas] expected-hashes.json inválido o ilegible (re-firmar con: lint --sign)"]
+    if only_non_critical:
+        non_crit_ids = {s["id"] for s in signed_slots if s.get("compaction") != "none"}
+        for sid in non_crit_ids:
+            if sid in hashes and expected.get(sid) != hashes[sid]:
+                return [f"[firmas] slot estático firmado '{sid}' cambió sin re-firmar expected-hashes.json"]
+        return []
+    if expected != hashes:
+        return ["[firmas] expected-hashes.json no coincide con los estáticos actuales (re-firmar con: lint --sign)"]
+    return []
+
+
+def neutralize_slot_delimiters(text: str) -> str:
+    """Neutraliza delimitadores <<...>> en slots no confiables para evitar falsificación de fronteras."""
+    return text.replace("<<", r"\<<").replace(">>", r"\>>")
+
+
+def neutralize_xml_tag(text: str, tag: str) -> str:
+    """Neutraliza etiquetas de cierre </tag> en slots encapsulados en export."""
+    return re.sub(
+        rf"</\s*{re.escape(tag)}\b",
+        lambda m: "&lt;" + m.group(0)[1:],
+        text,
+        flags=re.IGNORECASE,
+    )
+
+
+def guardrail_fingerprint(contract_dir: Path, g: dict) -> str:
+    """Hash canónico de un guardrail y de su archivo schema_path si aplica."""
+    payload: dict = {"guardrail": g}
+    if g.get("type") == "json_schema" and g.get("schema_path"):
+        try:
+            sp = safe_path(contract_dir, g["schema_path"])
+            payload["schema_sha256"] = sha256(sp.read_text(encoding="utf-8")) if sp.exists() else "schema_missing"
+        except ValueError:
+            payload["schema_sha256"] = "schema_traversal"
+    return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False))
 
 
 # ---- LINT (L1) -------------------------------------------------------------
-def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False) -> int:
+def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False, allow_unsigned_bootstrap: bool = False) -> int:
     errors: list[str] = []
     warnings: list[tuple] = []   # (id, mensaje) — contratos válidos pero flojos (inspirado en DESIGN.md)
     contract = load_contract(contract_dir)
@@ -132,16 +215,9 @@ def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False) -> int:
         if tgt and tgt not in slot_ids:
             errors.append(f"[guardrail {g['id']}] target_slot '{tgt}' no existe")
 
-    # 4. estáticos existen + firma
-    hashes = {}
-    for s in slots:
-        if s["source"]["type"] == "static":
-            fp = contract_dir / s["source"]["path"]
-            if not fp.exists():
-                errors.append(f"[slot {s['id']}] falta el archivo {s['source']['path']}")
-                continue
-            if s["source"].get("sign"):
-                hashes[s["id"]] = sha256(read_static(contract_dir, s))
+    # 4. estáticos existen + rutas seguras + firma
+    hashes, static_errors = compute_static_hashes(contract_dir, slots)
+    errors.extend(static_errors)
 
     # 5. factibilidad de presupuesto: los slots críticos (compaction: none) NO se
     #    compactan, así que consumen su tamaño REAL. Para estáticos lo medimos
@@ -153,9 +229,13 @@ def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False) -> int:
     for s in slots:
         if s.get("compaction") != "none":
             continue
-        fp = contract_dir / s["source"].get("path", "")
-        if s["source"]["type"] == "static" and fp.exists():
-            crit_cost += count_tokens(read_static(contract_dir, s))
+        if s["source"]["type"] == "static":
+            try:
+                fp = safe_path(contract_dir, s["source"].get("path", ""))
+                if fp.exists():
+                    crit_cost += count_tokens(fp.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
         else:
             crit_cost += s.get("min_tokens", 0)
     if crit_cost > available:
@@ -165,14 +245,12 @@ def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False) -> int:
     # 6. verificación / escritura de firmas
     hp = contract_dir / "expected-hashes.json"
     if sign:
-        hp.write_text(json.dumps(hashes, indent=2, ensure_ascii=False) + "\n",
-                      encoding="utf-8")
-        print(f"firmados {len(hashes)} slots estáticos -> {hp.name}")
-    elif hp.exists():
-        expected = json.loads(hp.read_text(encoding="utf-8"))
-        if expected != hashes:
-            errors.append("[firmas] expected-hashes.json no coincide con los "
-                          "estáticos actuales (re-firmar con: lint --sign)")
+        if not static_errors:
+            hp.write_text(json.dumps(hashes, indent=2, ensure_ascii=False) + "\n",
+                          encoding="utf-8")
+            print(f"firmados {len(hashes)} slots estáticos -> {hp.name}")
+    elif not allow_unsigned_bootstrap and not static_errors:
+        errors.extend(verify_expected_hashes(contract_dir, slots))
 
     # 7. ADVERTENCIAS DE CALIDAD (no bloquean; avisan de contratos válidos-pero-flojos)
     #    Inspirado en los lints de buenas prácticas de DESIGN.md (missing-primary, contrast-ratio…).
@@ -189,10 +267,15 @@ def cmd_lint(contract_dir: Path, sign: bool, as_json: bool = False) -> int:
     crit_prios = [s["priority"] for s in slots if s.get("compaction") == "none"]
     max_crit = max(crit_prios) if crit_prios else -1
     for s in slots:
-        if s["source"].get("type") == "dynamic" and s["priority"] <= max_crit:
+        stype = s["source"].get("type")
+        if stype == "dynamic" and s["priority"] <= max_crit:
             warnings.append(("dynamic-in-critical-zone",
                              f"slot dinámico '{s['id']}' (prioridad {s['priority']}) en la zona de los "
                              f"críticos (<= {max_crit}): fuente no confiable con retención de política"))
+        elif stype == "runtime" and s["priority"] <= max_crit:
+            warnings.append(("runtime-in-critical-zone",
+                             f"slot runtime '{s['id']}' (prioridad {s['priority']}) en la zona de los "
+                             f"críticos (<= {max_crit}): entrada de usuario con retención de política"))
 
     if as_json:
         findings = [{"id": "error", "severity": "error", "message": e} for e in errors]
@@ -309,7 +392,7 @@ contract:
     print("  próximos pasos: 1) completá env.txt / system.txt / policies.txt  "
           "2) `lint --sign`  3) `assemble` / `diff`")
     print("  ── verificación del esqueleto ──")
-    return cmd_lint(target_dir, False)
+    return cmd_lint(target_dir, False, allow_unsigned_bootstrap=True)
 
 
 # ---- ASSEMBLE (L3 núcleo) --------------------------------------------------
@@ -348,17 +431,9 @@ def resolve_and_allocate(c: dict, contract_dir: Path, inputs: dict):
     return assembled, None, report, used, available
 
 
-def cmd_assemble(contract_dir: Path, inputs_path: Path) -> int:
-    contract = load_contract(contract_dir)
-    c = contract["contract"]
-    slots = c["slots"]
-    inputs = json.loads(inputs_path.read_text(encoding="utf-8")) if inputs_path.exists() else {}
-    assembled, abort, report, used, available = resolve_and_allocate(c, contract_dir, inputs)
-    if abort:
-        print(f"ASSEMBLE: ABORTADO — {abort}.")
-        return 2
-
-    # 3. guardrails deterministas pre-inferencia
+def run_guardrails(c: dict, contract_dir: Path, assembled: dict) -> dict:
+    """Evalúa todos los guardrails deterministas pre-inferencia en modo fail-closed."""
+    slot_ids = {s["id"] for s in c["slots"]}
     verdict = {"passed": True, "guardrails": []}
     for g in c.get("guardrails", []):
         gid, gtype = g["id"], g["type"]
@@ -367,39 +442,77 @@ def cmd_assemble(contract_dir: Path, inputs_path: Path) -> int:
             ok, detail = False, f"guardrail '{gid}' de tipo regex_deny sin pattern"
         elif gtype == "regex_deny":
             blob = "\n".join(assembled.values())
-            if re.search(g["pattern"], blob):
-                ok, detail = False, "patrón prohibido detectado"
+            try:
+                if re.search(g["pattern"], blob):
+                    ok, detail = False, "patrón prohibido detectado"
+            except re.error as exc:
+                ok, detail = False, f"regex inválida en '{gid}': {exc}"
         elif gtype == "reference_check":
-            detail = "validado en lint"
+            missing_targets = [
+                f"{other['id']}->{other['target_slot']}"
+                for other in c.get("guardrails", [])
+                if other.get("target_slot") and other["target_slot"] not in slot_ids
+            ]
+            if missing_targets:
+                ok, detail = False, f"referencias rotas: {', '.join(missing_targets)}"
+            else:
+                detail = "validado en lint"
         elif gtype == "json_schema" and ("target_slot" not in g or "schema_path" not in g):
-            # fail-closed: el schema exige ambos campos, pero un contrato que
-            # llegó aquí sin pasar por `lint` podría no conformarlos.
             ok, detail = False, f"guardrail '{gid}' de tipo json_schema sin target_slot/schema_path"
         elif gtype == "json_schema":
             target = g["target_slot"]
             try:
                 data = json.loads(assembled.get(target, ""))
-                gschema = json.loads((contract_dir / g["schema_path"]).read_text(encoding="utf-8"))
+                sp = safe_path(contract_dir, g["schema_path"])
+                gschema = json.loads(sp.read_text(encoding="utf-8"))
                 errs = list(Draft202012Validator(gschema).iter_errors(data))
                 if errs:
                     ok, detail = False, f"slot '{target}': {len(errs)} violación(es) de esquema"
                 else:
                     detail = f"slot '{target}' válido contra {g['schema_path']}"
+            except ValueError as exc:
+                ok, detail = False, str(exc)
             except json.JSONDecodeError:
                 ok, detail = False, f"slot '{target}' no es JSON válido"
             except FileNotFoundError:
                 ok, detail = False, f"schema_path no encontrado: {g['schema_path']}"
         else:
-            # fail-closed: un guardrail que no se puede ejecutar NO se reporta como
-            # aprobado en silencio (evita un verdict 'passed' falso).
             ok, detail = False, f"tipo de guardrail no implementado en el runner: {gtype}"
         verdict["guardrails"].append({"id": gid, "passed": ok, "detail": detail})
         if not ok and g["on_fail"] == "abort":
             verdict["passed"] = False
+    return verdict
+
+
+def cmd_assemble(contract_dir: Path, inputs_path: Path) -> int:
+    contract = load_contract(contract_dir)
+    c = contract["contract"]
+    slots = c["slots"]
+    sig_errs = verify_expected_hashes(contract_dir, slots)
+    if sig_errs:
+        print("ASSEMBLE: ABORTADO — " + "; ".join(sig_errs))
+        return 2
+    inputs = json.loads(inputs_path.read_text(encoding="utf-8")) if inputs_path.exists() else {}
+    try:
+        assembled, abort, report, used, available = resolve_and_allocate(c, contract_dir, inputs)
+    except ValueError as exc:
+        print(f"ASSEMBLE: ABORTADO — {exc}.")
+        return 2
+    if abort:
+        print(f"ASSEMBLE: ABORTADO — {abort}.")
+        return 2
+
+    # 3. guardrails deterministas pre-inferencia
+    verdict = run_guardrails(c, contract_dir, assembled)
 
     # 4. ensamblar payload en orden de PRESENTACIÓN (= orden declarado en el contrato)
-    payload = "\n\n".join(f"<<{s['id']}>>\n{assembled[s['id']]}" for s in slots
-                          if assembled[s["id"]])
+    def _render_slot(s: dict) -> str:
+        txt = assembled[s["id"]]
+        if s["source"]["type"] in ("dynamic", "runtime"):
+            txt = neutralize_slot_delimiters(txt)
+        return f"<<{s['id']}>>\n{txt}"
+
+    payload = "\n\n".join(_render_slot(s) for s in slots if assembled[s["id"]])
     payload_hash = sha256(payload)
 
     print("ASSEMBLE: " + ("OK" if verdict["passed"] else "BLOQUEADO POR GUARDRAIL"))
@@ -421,24 +534,52 @@ def cmd_assemble(contract_dir: Path, inputs_path: Path) -> int:
 
 # ---- EXPORT (independencia tecnológica) ------------------------------------
 def cmd_export(contract_dir: Path, fmt: str, inputs_path: Path) -> int:
-    """Ensambla el contexto y lo emite en el formato nativo de distintos frameworks.
-    El MISMO contrato -> OpenAI / Anthropic / texto: prueba que se puede migrar de
-    framework sin reescribir el contrato (la 'independencia tecnológica' del manifiesto).
-    Inspirado en `export` de DESIGN.md (Tailwind / DTCG)."""
+    """Ensambla el contexto, valida firmas y guardrails, y exporta aislando slots no confiables."""
     c = load_contract(contract_dir)["contract"]
+    sig_errs = verify_expected_hashes(contract_dir, c["slots"])
+    if sig_errs:
+        print(json.dumps({"error": "; ".join(sig_errs)}, ensure_ascii=False))
+        return 2
     inputs = json.loads(inputs_path.read_text(encoding="utf-8")) if inputs_path.exists() else {}
-    assembled, abort, _r, _u, _a = resolve_and_allocate(c, contract_dir, inputs)
+    try:
+        assembled, abort, _r, _u, _a = resolve_and_allocate(c, contract_dir, inputs)
+    except ValueError as exc:
+        print(json.dumps({"error": f"ensamblado inválido: {exc}"}, ensure_ascii=False))
+        return 2
     if abort:
         print(json.dumps({"error": f"ensamblado inválido: {abort}"}, ensure_ascii=False))
         return 2
-    # convención: lo estático/dinámico va al rol 'system'; el slot runtime, al 'user'
+
+    verdict = run_guardrails(c, contract_dir, assembled)
+    if not verdict["passed"]:
+        print(json.dumps({"error": "bloqueado por guardrail", "verdict": verdict}, indent=2, ensure_ascii=False))
+        return 3
+
+    if fmt in ("text", "raw"):
+        def _render_raw(s: dict) -> str:
+            txt = assembled[s["id"]]
+            if s["source"]["type"] in ("dynamic", "runtime"):
+                txt = neutralize_slot_delimiters(txt)
+            return f"<<{s['id']}>>\n{txt}"
+
+        print("\n\n".join(_render_raw(s) for s in c["slots"] if assembled.get(s["id"])))
+        return 0
+
+    # Aislamiento estructural (§6.5): solo `static` va a `system`; `dynamic`/`runtime` van a `user`.
     sys_parts, user_parts = [], []
     for s in c["slots"]:
         txt = assembled.get(s["id"], "")
         if not txt:
             continue
-        (user_parts if s["source"]["type"] == "runtime" else sys_parts).append(
-            txt if s["source"]["type"] == "runtime" else f"<<{s['id']}>>\n{txt}")
+        stype = s["source"]["type"]
+        if stype == "static":
+            sys_parts.append(f"<<{s['id']}>>\n{txt}")
+        elif stype == "dynamic":
+            safe_txt = neutralize_xml_tag(txt, "untrusted_slot")
+            user_parts.append(f'<untrusted_slot id="{s["id"]}">\n{safe_txt}\n</untrusted_slot>')
+        else:
+            safe_txt = neutralize_xml_tag(txt, "runtime_slot")
+            user_parts.append(f'<runtime_slot id="{s["id"]}">\n{safe_txt}\n</runtime_slot>')
     system_text, user_text = "\n\n".join(sys_parts), "\n\n".join(user_parts)
     model = c["budget"]["model"]
 
@@ -449,10 +590,6 @@ def cmd_export(contract_dir: Path, fmt: str, inputs_path: Path) -> int:
     elif fmt in ("anthropic", "anthropic-messages"):
         out = {"model": model, "system": system_text,
                "messages": [{"role": "user", "content": user_text}]}
-    elif fmt in ("text", "raw"):
-        print("\n\n".join(f"<<{s['id']}>>\n{assembled[s['id']]}" for s in c["slots"]
-                          if assembled.get(s["id"])))
-        return 0
     else:
         print(f"formato desconocido: {fmt} (usa openai | anthropic | text)")
         return 1
@@ -463,24 +600,25 @@ def cmd_export(contract_dir: Path, fmt: str, inputs_path: Path) -> int:
 # ---- SPEC (auto-descripción para agentes) ----------------------------------
 _CATALOG = {
     "ccdd_version": "0.3",
-    "levels": {"L1": "Core — contrato + lint + firmas",
+    "levels": {"L1": "Core — contrato + lint + firmas obligatorias",
                "L2": "CI — gate de regresiones (R1–R9)",
-               "L3": "Runtime — ensamblado + guardrails + auditoría"},
+               "L3": "Runtime — ensamblado + guardrails fail-closed + aislamiento + auditoría"},
     "diff_rules": {
         "R1": "baja el presupuesto disponible",
         "R2": "se degrada la prioridad de un slot crítico",
         "R3": "un slot pierde su criticidad (none -> otra)",
-        "R4": "un estático firmado cambió sin re-firmar / perdió la firma",
-        "R5": "un slot dynamic asciende a la zona de prioridad de los críticos",
-        "R6": "un slot crítico estático nuevo/modificado sin atestación firmada con quórum",
+        "R4": "un estático firmado cambió sin re-firmar / perdió la firma / falta expected-hashes.json",
+        "R5": "un slot dynamic/runtime asciende a zona crítica o precede a un crítico en presentación",
+        "R6": "un slot crítico estático nuevo/modificado sin atestación firmada con quórum (fail-closed)",
         "R7": "cambia reviewers.json sin atestación de revisores registrados (quórum)",
         "R8": "baja el review_quorum de un slot crítico",
-        "R9": "se elimina un guardrail o se debilita su on_fail"},
+        "R9": "se elimina un guardrail, se debilita su on_fail o muta su definición/esquema sin atestación"},
     "lint_quality_warnings": {
         "no-secrets-guardrail": "ningún guardrail regex_deny",
         "critical-without-floor": "slot crítico sin min_tokens",
         "unsigned-static": "estático con sign:false",
-        "dynamic-in-critical-zone": "slot dynamic en la zona de los críticos"},
+        "dynamic-in-critical-zone": "slot dynamic en la zona de los críticos",
+        "runtime-in-critical-zone": "slot runtime en la zona de los críticos"},
     "guardrail_types": ["regex_deny", "json_schema", "reference_check"],
     "export_formats": ["openai", "anthropic", "text"]}
 
@@ -557,18 +695,34 @@ def cmd_diff(baseline_dir: Path, head_dir: Path, as_json: bool = False) -> int:
                 f"slot crítico '{sid}': review_quorum bajó "
                 f"{bs.get('review_quorum', 1)} -> {hs.get('review_quorum', 1)}")
 
-    # R5 — un slot dinámico (no confiable) no debe ascender a la zona de los críticos (spec §6.5)
+    # R4 (endurecida) — expected-hashes.json ausente o desfase en estáticos no críticos firmados
+    for sig_err in verify_expected_hashes(head_dir, head["slots"], only_non_critical=True):
+        regressions.append(f"integridad de firmas en head: {sig_err}")
+
+    # R5 — un slot dinámico o runtime (no confiable) no debe ascender a la zona de los críticos
+    #      ni adelantarse en el orden de presentación antes de un crítico (spec §6.5)
     base_max_crit = max([s["priority"] for s in base["slots"] if is_crit(s)], default=-1)
     head_max_crit = max([s["priority"] for s in head["slots"] if is_crit(s)], default=-1)
-    for sid, hs in hslots.items():
+    base_last_crit_idx = max([i for i, s in enumerate(base["slots"]) if is_crit(s)], default=-1)
+    head_last_crit_idx = max([i for i, s in enumerate(head["slots"]) if is_crit(s)], default=-1)
+    base_idx_map = {s["id"]: i for i, s in enumerate(base["slots"])}
+    for idx, hs in enumerate(head["slots"]):
+        sid = hs["id"]
         if sid not in bslots:
             changes.append(f"slot nuevo '{sid}' (prioridad {hs['priority']}, {hs['source']['type']})")
-        if hs["source"]["type"] == "dynamic" and hs["priority"] <= head_max_crit:
-            was_safe = sid not in bslots or bslots[sid]["priority"] > base_max_crit
-            if was_safe:
-                regressions.append(
-                    f"slot dinámico '{sid}' (prioridad {hs['priority']}) asciende a la zona de "
-                    f"los críticos (<= {head_max_crit}): riesgo de prompt injection")
+        stype = hs["source"]["type"]
+        if stype in ("dynamic", "runtime"):
+            if hs["priority"] <= head_max_crit:
+                was_safe = sid not in bslots or bslots[sid]["priority"] > base_max_crit
+                if was_safe:
+                    regressions.append(
+                        f"slot {stype} '{sid}' (prioridad {hs['priority']}) asciende a la zona de "
+                        f"los críticos (<= {head_max_crit}): riesgo de prompt injection")
+            if idx < head_last_crit_idx:
+                was_before = sid in base_idx_map and base_idx_map[sid] < base_last_crit_idx
+                if not was_before:
+                    regressions.append(
+                        f"slot no confiable '{sid}' posicionado antes de un slot crítico en el orden de presentación")
 
     # R6 — cambio de CONTENIDO de un slot crítico estático. El gate es DETERMINISTA:
     #      detecta el cambio (hash) y muestra el diff de líneas. La decisión de si el
@@ -593,14 +747,24 @@ def cmd_diff(baseline_dir: Path, head_dir: Path, as_json: bool = False) -> int:
     for sid, hs in hslots.items():
         if not (is_crit(hs) and hs["source"].get("type") == "static"):
             continue
-        hpath = head_dir / hs["source"]["path"]
+        try:
+            hpath = safe_path(head_dir, hs["source"]["path"])
+        except ValueError as exc:
+            regressions.append(f"slot crítico '{sid}': {exc}")
+            continue
         if not hpath.exists():
+            regressions.append(f"slot crítico '{sid}': falta el archivo '{hs['source']['path']}' en head")
             continue
         htext = hpath.read_text(encoding="utf-8")
         bs = bslots.get(sid)
-        bpath = (baseline_dir / bs["source"]["path"]) \
-            if (bs and bs["source"].get("type") == "static") else None
-        btext = bpath.read_text(encoding="utf-8") if (bpath and bpath.exists()) else ""
+        btext = ""
+        if bs and bs["source"].get("type") == "static":
+            try:
+                bpath = safe_path(baseline_dir, bs["source"]["path"])
+                if bpath.exists():
+                    btext = bpath.read_text(encoding="utf-8")
+            except ValueError:
+                btext = ""
         if sha256(btext) == sha256(htext):
             continue  # sin cambios de contenido
         bset = {ln.strip() for ln in btext.splitlines() if ln.strip()}
@@ -651,11 +815,12 @@ def cmd_diff(baseline_dir: Path, head_dir: Path, as_json: bool = False) -> int:
                     f"({len(signers)}/{rq} firmas de revisores de la baseline) — ejecutar: "
                     f"ccdd attest <head> __reviewers__ --key <de un revisor ya registrado>")
 
-    # R9 — un guardrail no debe eliminarse ni debilitar su on_fail (abort es el más fuerte).
-    #      Encontrado en revisión adversaria: sin esto, un PR podía quitar `no-secrets`.
+    # R9 — no eliminar guardrails, no debilitar on_fail, ni mutar definición/esquema sin atestación
     strength = {"abort": 2, "reroute": 1, "warn": 0}
     bg = {g["id"]: g for g in base.get("guardrails", [])}
     hg = {g["id"]: g for g in head.get("guardrails", [])}
+    rq_default = registry.get("__quorum__", 1)
+    rq_default = int(rq_default) if isinstance(rq_default, int) else 1
     for gid, g in bg.items():
         h = hg.get(gid)
         if h is None:
@@ -663,6 +828,21 @@ def cmd_diff(baseline_dir: Path, head_dir: Path, as_json: bool = False) -> int:
         elif strength.get(h.get("on_fail"), 0) < strength.get(g.get("on_fail"), 0):
             regressions.append(
                 f"guardrail '{gid}': on_fail debilitado {g.get('on_fail')} -> {h.get('on_fail')}")
+        else:
+            bfp = guardrail_fingerprint(baseline_dir, g)
+            hfp = guardrail_fingerprint(head_dir, h)
+            if bfp != hfp:
+                target = f"__guardrail__:{gid}"
+                signers = valid_signers(attest.get(target), registry, target, hfp)
+                if len(signers) >= rq_default:
+                    changes.append(
+                        f"guardrail '{gid}' modificado, ATESTADO por "
+                        f"{', '.join(sorted(signers))} ({len(signers)}/{rq_default})")
+                else:
+                    regressions.append(
+                        f"guardrail '{gid}' modificado sin atestación "
+                        f"({len(signers)}/{rq_default} firmas válidas) — ejecutar: "
+                        f"ccdd attest <head> {target} --reviewer <nombre> --key <privada>")
 
     # findings con severidad (regresión = error/bloquea; cambio = info)
     findings = [{"severity": "error", "message": r} for r in regressions]
@@ -721,6 +901,14 @@ def cmd_attest(contract_dir: Path, slot_id: str, reviewer: str, note: str, key_p
             print("ATTEST: no hay reviewers.json que atestar")
             return 1
         h = sha256(rp.read_text(encoding="utf-8"))
+    elif slot_id.startswith("__guardrail__:"):
+        gid = slot_id.split(":", 1)[1]
+        contract = load_contract(contract_dir)["contract"]
+        g = next((item for item in contract.get("guardrails", []) if item.get("id") == gid), None)
+        if g is None:
+            print(f"ATTEST: el guardrail '{gid}' no existe en el contrato")
+            return 1
+        h = guardrail_fingerprint(contract_dir, g)
     else:
         contract = load_contract(contract_dir)["contract"]
         slot = next((s for s in contract["slots"] if s["id"] == slot_id), None)
@@ -730,7 +918,12 @@ def cmd_attest(contract_dir: Path, slot_id: str, reviewer: str, note: str, key_p
         if slot["source"].get("type") != "static":
             print(f"ATTEST: '{slot_id}' no es un slot estático; nada que atestar")
             return 1
-        h = sha256((contract_dir / slot["source"]["path"]).read_text(encoding="utf-8"))
+        try:
+            sp = safe_path(contract_dir, slot["source"]["path"])
+        except ValueError as exc:
+            print(f"ATTEST: {exc}")
+            return 1
+        h = sha256(sp.read_text(encoding="utf-8"))
     sig = sign_attestation(key_path.read_text(encoding="utf-8").strip(), slot_id, h)
     apath = contract_dir / "attestations.json"
     attest = json.loads(apath.read_text(encoding="utf-8")) if apath.exists() else {}

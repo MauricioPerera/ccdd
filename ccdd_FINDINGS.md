@@ -149,3 +149,21 @@ El núcleo determinista (gate de 9 reglas, sin LLM) es lo que permite que todo e
 **verificable**: cada hallazgo se convirtió en un test que lo fija. La pieza heurística (el
 advisory LLM) vive afuera, etiquetada como falible. Esa separación no es un detalle de
 implementación: es la tesis.
+
+---
+
+## 8. Segunda revisión adversaria sobre v0.3 (fronteras entre fases)
+
+Una segunda auditoría independiente atacó las fronteras entre `lint`, `diff`, `assemble` y `export` en `ccdd_reference/ccdd.py` y encontró siete bypasses deterministas:
+
+| # | Bypass encontrado en v0.3 | Cierre aplicado |
+| :--- | :--- | :--- |
+| 1 | **Evasión de R9 sin quitar el guardrail** (`pattern: "a^"`, swap `type -> reference_check`, o vaciar `rag.schema.json`) | `guardrail_fingerprint()` (definición canónica + SHA-256 del esquema) con atestación Ed25519 en `__guardrail__:<id>`. |
+| 2 | **R5 ciego a slots `runtime` y al orden YAML** (`user_message` en `priority: 0` o reordenado antes de críticos) | R5 ampliada a `("dynamic", "runtime")` en prioridad y orden de presentación; `lint` agrega `runtime-in-critical-zone`. |
+| 3 | **Borrar `expected-hashes.json`** pasaba `lint` y L3 en silencio | `verify_expected_hashes()` obligatorio en `lint` (salvo `init`), `diff` (R4 sobre no críticos y existencia) y preflight de `assemble`/`export`. |
+| 4 | **R6 silencioso si faltaba el archivo en `head`** | Fail-closed: archivo faltante o fuera de ruta bloquea explícitamente en R6. |
+| 5 | **`export` sin guardrails y con `dynamic` en `role: system`** | `cmd_export` comparte `run_guardrails()` fail-closed (`exit 3`); solo `static` va a `system`, `dynamic`/`runtime` van a `user` encapsulados. |
+| 6 | **Falsificación de fronteras `<<slot>>` y `</untrusted_slot>`** | `neutralize_slot_delimiters()` en `assemble`/`text` y `neutralize_xml_tag()` en `export`. |
+| 7 | **Path traversal (`../`)** en `source.path` y `schema_path` | Contención `safe_path()` (`target.is_relative_to(base)`) en L1, L2 y L3. |
+
+**Lección:** verificar cada fase por separado deja grietas entre herramientas si el preflight de rutas/firmas y los guardrails no son un bloque único compartido. Todos quedaron fijados con 11 tests de regresión en `tests/test_ccdd_hardening.py`.
