@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>CCDD — The context, put under contract</title>
 <meta name="description" content="Your prompts and policies are loose, unversioned text. CCDD makes them a hybrid contract: a machine blocks context regressions, a human signs off on what only judgment can decide." />
+<link rel="canonical" href="https://mauricioperera.github.io/ccdd/" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23161A22'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='20' fill='%23159C9C'%3E%E2%97%88%3C/text%3E%3C/svg%3E" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://mauricioperera.github.io/ccdd/" />
+<meta property="og:title" content="CCDD — The context, put under contract" />
+<meta property="og:description" content="Your prompts and policies are loose, unversioned text. CCDD makes them a hybrid contract: a machine blocks context regressions, a human signs off on what only judgment can decide." />
+<meta name="twitter:card" content="summary" />
 <style>
   /* ============ TOKENS ============
      Identity distinct from its siblings (KDD = sealed dossier/serif/gold;
@@ -90,7 +97,7 @@
     background:transparent; border:none; color:var(--text-dim); padding:.4em .7em; cursor:pointer;
     font-family:var(--mono); font-size:.72rem; letter-spacing:.03em;
   }
-  .lang-toggle button[aria-pressed="true"]{ background:var(--teal); color:#fff; }
+  .lang-toggle button[aria-pressed="true"]{ background:var(--teal-strong-light); color:#fff; }
 
   .mobile-bar{
     position:sticky; top:0; z-index:50; background:var(--bg);
@@ -138,7 +145,7 @@
     .rail-index{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.6rem; }
     .rail-index a{ display:flex; gap:.55rem; align-items:baseline; text-decoration:none; color:var(--text-dim); font-size:.85rem; }
     .rail-index a:hover{ color:var(--teal-strong); }
-    .rail-index .tag{ font-family:var(--mono); font-size:.7rem; color:var(--teal); flex:0 0 auto; }
+    .rail-index .tag{ font-family:var(--mono); font-size:.7rem; color:var(--teal-strong); flex:0 0 auto; }
     .rail .lang-toggle{ margin-top:auto; align-self:flex-start; }
   }
 
@@ -167,7 +174,7 @@
     border:1px solid transparent; transition:transform .15s ease, box-shadow .15s ease;
   }
   .btn:hover{ transform:translateY(-1px); }
-  .btn-primary{ background:var(--teal); color:#fff; }
+  .btn-primary{ background:var(--teal-strong-light); color:#fff; }
   .btn-primary:hover{ box-shadow:0 6px 20px rgba(21,156,156,.4); }
   .btn-ghost{ border-color:var(--slate-line); color:var(--slate-text); }
   .btn-ghost:hover{ border-color:var(--teal); }
@@ -330,7 +337,7 @@
         <div>
           <span class="eyebrow" data-i18n="hero.eyebrow">Context Contract-Driven Development</span>
           <h1 data-i18n-html="hero.h1">Your prompts and policies are loose text.<br>CCDD puts them <em>under contract</em>.</h1>
-          <p class="lead" data-i18n="hero.lead">Como TDD pone el test primero — CCDD pone el contrato de contexto primero. Lo verificable lo revisa una máquina; lo opinable, un humano.</p>
+          <p class="lead" data-i18n="hero.lead">As TDD puts the test first, CCDD puts the context contract first. The verifiable half is checked by a machine; the judgment half, by a human.</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="https://github.com/MauricioPerera/ccdd" data-i18n="hero.cta1">View on GitHub</a>
             <a class="btn btn-ghost" href="https://github.com/MauricioPerera/ccdd#readme" data-i18n="hero.cta2">Read the README</a>
@@ -348,7 +355,7 @@
         <span class="lvl-tag" data-i18n="problem.tag">00 · The problem</span>
         <h2 data-i18n="problem.h2">The context is the least-governed part of the stack</h2>
         <p data-i18n="problem.p1">Your prompts, policies and guardrails live as loose, unversioned text scattered across files. Nothing stops a well-meaning edit from quietly demoting a safety policy, dropping a guardrail, or letting an untrusted source outrank a signed rule.</p>
-        <p data-i18n="problem.p2">CCDD turns that context into a <b>contract</b> — a versioned <code>context.yaml</code> with signatures, a CI gate that blocks context regressions, quorum governance for policy changes, and a reproducible audit. The verifiable half is checked by a machine; the judgment half stays a human's call.</p>
+        <p data-i18n-html="problem.p2">CCDD turns that context into a <b>contract</b> — a versioned <code>context.yaml</code> with signatures, a CI gate that blocks context regressions, quorum governance for policy changes, and a reproducible audit. The verifiable half is checked by a machine; the judgment half stays a human's call.</p>
       </div>
     </section>
 
@@ -544,6 +551,8 @@
 
   var I18N = {
     en: {
+      "meta.title":"CCDD — The context, put under contract",
+      "meta.desc":"Your prompts and policies are loose, unversioned text. CCDD makes them a hybrid contract: a machine blocks context regressions, a human signs off on what only judgment can decide.",
       "fam2.plane.game":"Game data","fam2.rel.game":"A hybrid contract like me, but for game content instead of context.",
       "fam2.tag":"06 · The family","fam2.h2":"One DNA, six planes","fam2.p":"Same DNA across the family — verifiable layer, judgeable layer, deterministic validation — each on a different plane; I am the notarized context that grounds everything.","fam2.core":"The shared contract","fam2.coresub":"2-layer doc · deterministic check","fam2.here":"you are here","fam2.plane.ccdd":"Context","fam2.plane.gate":"Static code","fam2.plane.taskmd":"Live outcome","fam2.plane.kdd":"Method","fam2.plane.design":"Visual","fam2.rel.ccdd":"You are here: the versioned, notarized context — the family's base.","fam2.rel.gate":"My static oracle: freezes the code I hand it as a contract.","fam2.rel.taskmd":"The dynamic twin: verifies completion against the live system.","fam2.rel.kdd":"The methodology that turns me from context into a contract.","fam2.rel.design":"Our cousin: shares the DNA, owns the visual identity.",
       "a11y.skip":"Skip to content",
@@ -594,6 +603,8 @@
       "closing.cta1":"Open the repository","closing.cta2":"Read the spec"
     },
     es: {
+      "meta.title":"CCDD — El contexto, puesto bajo contrato",
+      "meta.desc":"Tus prompts y políticas son texto suelto sin versionar. CCDD los vuelve un contrato híbrido: una máquina frena regresiones de contexto y un humano firma lo que solo el juicio decide.",
       "fam2.plane.game":"Datos de juego","fam2.rel.game":"Es un contrato híbrido como yo, pero para contenido de juego, no de contexto.",
       "fam2.tag":"06 · La familia","fam2.h2":"Un ADN, seis planos","fam2.p":"Mismo ADN en la familia — capa verificable, capa juzgable, validación determinista — cada uno en un plano distinto; yo soy el contexto notariado que fundamenta todo.","fam2.core":"El contrato compartido","fam2.coresub":"Doc de 2 capas · chequeo determinista","fam2.here":"estás aquí","fam2.plane.ccdd":"Contexto","fam2.plane.gate":"Código estático","fam2.plane.taskmd":"Resultado en vivo","fam2.plane.kdd":"Método","fam2.plane.design":"Visual","fam2.rel.ccdd":"Estás aquí: el contexto versionado y notariado, la base de la familia.","fam2.rel.gate":"Mi oráculo estático: congela el código que le entrego como contrato.","fam2.rel.taskmd":"El gemelo dinámico: verifica la completitud contra el sistema vivo.","fam2.rel.kdd":"La metodología que me convierte de contexto en contrato.","fam2.rel.design":"Nuestro primo: comparte el ADN, tiene la identidad visual.",
       "a11y.skip":"Ir al contenido",
@@ -644,6 +655,8 @@
       "closing.cta1":"Abrir el repositorio","closing.cta2":"Leer la spec"
     },
     pt: {
+      "meta.title":"CCDD — O contexto, sob contrato",
+      "meta.desc":"Seus prompts e políticas são texto solto sem versionar. O CCDD os transforma em um contrato híbrido: uma máquina bloqueia regressões de contexto e um humano assina o que só o julgamento decide.",
       "fam2.plane.game":"Dados de jogo","fam2.rel.game":"Um contrato híbrido como eu, mas para conteúdo de jogo em vez de contexto.",
       "fam2.tag":"06 · A família","fam2.h2":"Um DNA, seis planos","fam2.p":"Mesmo DNA na família — camada verificável, camada julgável, validação determinística — cada um em um plano distinto; eu sou o contexto notarizado que fundamenta tudo.","fam2.core":"O contrato compartilhado","fam2.coresub":"Doc de 2 camadas · verificação determinista","fam2.here":"você está aqui","fam2.plane.ccdd":"Contexto","fam2.plane.gate":"Código estático","fam2.plane.taskmd":"Resultado ao vivo","fam2.plane.kdd":"Método","fam2.plane.design":"Visual","fam2.rel.ccdd":"Você está aqui: o contexto versionado e notarizado, a base da família.","fam2.rel.gate":"Meu oráculo estático: congela o código que lhe entrego como contrato.","fam2.rel.taskmd":"O gêmeo dinâmico: verifica a conclusão contra o sistema vivo.","fam2.rel.kdd":"A metodologia que me transforma de contexto em contrato.","fam2.rel.design":"Nosso primo: compartilha o DNA, tem a identidade visual.",
       "a11y.skip":"Pular para o conteúdo",
@@ -699,6 +712,9 @@
     document.documentElement.setAttribute("lang", lang);
     document.documentElement.setAttribute("data-lang", lang);
     var dict = I18N[lang] || I18N.en;
+    if (dict["meta.title"]) document.title = dict["meta.title"];
+    var metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc && dict["meta.desc"]) metaDesc.setAttribute("content", dict["meta.desc"]);
     document.querySelectorAll("[data-i18n]").forEach(function(el){
       var k = el.getAttribute("data-i18n");
       if (dict[k] !== undefined) el.textContent = dict[k];
@@ -721,27 +737,24 @@
     en: [
       {c:"p", t:"$ ccdd diff contracts/support-agent contracts/support-agent-edit"},
       {c:"bad", t:"DIFF: BLOCKED — context regressions detected:"},
-      {c:"bad", t:"  [X] critical slot 'policies': priority degraded 1 -> 3"},
-      {c:"bad", t:"  [X] slot 'environment' lost its signature"},
-      {c:"comment", t:"# the merge is frozen (exit 1) — a human must re-sign"},
+      {c:"bad", t:"  [X] critical slot 'policies': policy edited without attestation (+2/-2)"},
+      {c:"comment", t:"# the merge is frozen (exit 1) — a human must review and sign"},
       {c:"p", t:"$ ccdd attest head policies --reviewer alice --key ~/.k"},
       {c:"seal", t:"attested (Ed25519). DIFF: OK — no regressions."}
     ],
     es: [
       {c:"p", t:"$ ccdd diff contracts/support-agent contracts/support-agent-edit"},
       {c:"bad", t:"DIFF: BLOQUEADO — regresiones de contexto detectadas:"},
-      {c:"bad", t:"  [X] slot crítico 'policies': prioridad degradada 1 -> 3"},
-      {c:"bad", t:"  [X] slot 'environment' perdió la firma"},
-      {c:"comment", t:"# el merge se frena (exit 1) — un humano debe re-firmar"},
+      {c:"bad", t:"  [X] slot crítico 'policies': política modificada sin atestación (+2/-2)"},
+      {c:"comment", t:"# el merge se frena (exit 1) — un humano debe revisar y firmar"},
       {c:"p", t:"$ ccdd attest head policies --reviewer alice --key ~/.k"},
       {c:"seal", t:"atestado (Ed25519). DIFF: OK — sin regresiones."}
     ],
     pt: [
       {c:"p", t:"$ ccdd diff contracts/support-agent contracts/support-agent-edit"},
       {c:"bad", t:"DIFF: BLOQUEADO — regressões de contexto detectadas:"},
-      {c:"bad", t:"  [X] slot crítico 'policies': prioridade rebaixada 1 -> 3"},
-      {c:"bad", t:"  [X] slot 'environment' perdeu a assinatura"},
-      {c:"comment", t:"# o merge é congelado (exit 1) — um humano deve re-assinar"},
+      {c:"bad", t:"  [X] slot crítico 'policies': política alterada sem atestação (+2/-2)"},
+      {c:"comment", t:"# o merge é congelado (exit 1) — um humano deve revisar e assinar"},
       {c:"p", t:"$ ccdd attest head policies --reviewer alice --key ~/.k"},
       {c:"seal", t:"atestado (Ed25519). DIFF: OK — sem regressões."}
     ]
@@ -827,7 +840,7 @@
   }
   var lf = document.getElementById("levels-flow");
   if (lf && "IntersectionObserver" in window){
-    new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) playLevels(); }); }, {threshold:.35}).observe(lf);
+    new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) playLevels(); }); }, {threshold:.1}).observe(lf);
   } else if (lf){ playLevels(); }
 
   var menuBtn = document.getElementById("menu-btn");
@@ -841,9 +854,14 @@
     window.addEventListener("resize", function(){ if (window.innerWidth >= 960) closeMenu(); });
   }
 
+  var urlLang = null;
+  try{ urlLang = new URLSearchParams(window.location.search).get("lang"); }catch(e){}
   var saved = null;
   try{ saved = localStorage.getItem("ccdd-lang"); }catch(e){}
-  applyLang(saved === "es" || saved === "pt" || saved === "en" ? saved : "en");
+  var initLang = (urlLang === "es" || urlLang === "pt" || urlLang === "en")
+    ? urlLang
+    : (saved === "es" || saved === "pt" || saved === "en" ? saved : "en");
+  applyLang(initLang);
 })();
 </script>
 </body>
