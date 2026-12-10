@@ -3,3 +3,8 @@ __pycache__/
 *.key
 ccdd_reference/contracts/*/last-assembly.json
 ccdd_reference/contracts/*/diff-report.json
+*.egg-info/
+build/
+dist/
+ci-artifacts/
+examples/*/last-assembly.json

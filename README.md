@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/MauricioPerera/ccdd/actions/workflows/tests.yml/badge.svg)](https://github.com/MauricioPerera/ccdd/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![status: draft](https://img.shields.io/badge/spec-v0.3%20draft-orange.svg)](ccdd_spec_v0.3.md)
+[![status: draft](https://img.shields.io/badge/spec-v0.4%20draft-orange.svg)](ccdd_spec_v0.4.md)
 
 🌐 **[Landing page](https://mauricioperera.github.io/ccdd/)** — un recorrido visual del método (toggle EN/ES/PT).
 
@@ -10,7 +10,7 @@
 > **contratos de contexto híbridos**. Como TDD pone el test primero y SDD pone la
 > especificación primero, **CCDD pone el contrato de contexto primero**.
 
-**Estado:** v0.3 (Draft) · metodología + implementación de referencia ejecutable · 62 tests verdes · validada en 2 dominios. <!-- ccdd:test-count=62 -->
+**Estado:** v0.4 (Draft) · metodología + implementación de referencia ejecutable · 81 tests verdes · validada en 2 dominios. <!-- ccdd:test-count=81 -->
 
 **TL;DR** — Tus prompts y políticas de LLM viven como texto suelto sin versionar. CCDD los vuelve un
 **contrato** (`context.yaml`) con: ✍️ firmas, 🚦 un gate de CI que bloquea regresiones de contexto,
@@ -118,7 +118,7 @@ L3 · Runtime   + ensamblado y auditoría en producción   (producción)
 ```
 
 Un equipo puede empezar por L1 (declarar y firmar el contexto) y subir cuando lo necesite.
-Detalle normativo en [`ccdd_spec_v0.3.md` §5](ccdd_spec_v0.3.md).
+Detalle normativo en [`ccdd_spec_v0.4.md` §5](ccdd_spec_v0.4.md).
 
 ---
 
@@ -154,7 +154,7 @@ entró sin la firma humana que la metodología **hace cumplir**.
 | # | Artefacto | Qué es | Para quién |
 | :-- | :--- | :--- | :--- |
 | 1 | [`ccdd_workflow.md`](ccdd_workflow.md) | **Manifiesto** — la metodología, el ciclo de vida, comparativa con TDD/SDD | entender *por qué* |
-| 2 | [`ccdd_spec_v0.3.md`](ccdd_spec_v0.3.md) | **Especificación** — términos, requisitos, niveles, seguridad | *implementar* |
+| 2 | [`ccdd_spec_v0.4.md`](ccdd_spec_v0.4.md) | **Especificación** — términos, requisitos, niveles, seguridad | *implementar* |
 | 3 | [`ccdd_context.schema.json`](ccdd_context.schema.json) | **Esquema formal** del `context.yaml` | validación automática |
 | 4 | [`ccdd_reference/`](ccdd_reference/) | **Implementación de referencia** ejecutable + tests + ejemplos | *verlo correr* |
 
@@ -201,8 +201,8 @@ intenciones". Esto es **soporte de la metodología**, no su esencia — actíval
 - **Asistente de revisión (opcional)** — un LLM local ayuda al revisor a juzgar un cambio, pero **no decide ni firma**: es la parte "blanda", fuera del gate.
 - **Auditoría** — cada interacción queda registrada y es reproducible bit a bit.
 
-Cada una de estas garantías tiene una corrida real y un test que la fija (las 62 pruebas) <!-- ccdd:test-count=62 -->. Detalle
-en [`ccdd_spec_v0.3.md` §5–§6](ccdd_spec_v0.3.md) y la tabla de demostraciones en
+Cada una de estas garantías tiene una corrida real y un test que la fija (las 81 pruebas) <!-- ccdd:test-count=81 -->. Detalle
+en [`ccdd_spec_v0.4.md` §5–§6](ccdd_spec_v0.4.md) y la tabla de demostraciones en
 [`ccdd_reference/README.md`](ccdd_reference/README.md).
 
 ---
@@ -210,20 +210,20 @@ en [`ccdd_spec_v0.3.md` §5–§6](ccdd_spec_v0.3.md) y la tabla de demostracion
 ## Alcance honesto (qué CCDD **no** hace)
 
 CCDD controla la **integridad del contexto**, no es seguridad integral del agente. Quedan fuera
-(detalle en [`ccdd_spec_v0.3.md` §6.4](ccdd_spec_v0.3.md)): que el modelo "se deje convencer" por una
+(detalle en [`ccdd_spec_v0.4.md` §6.4](ccdd_spec_v0.4.md)): que el modelo "se deje convencer" por una
 inyección que sí cabe en el contexto, la seguridad de las acciones/herramientas del agente, y la
 veracidad de las fuentes externas. La prioridad de slots evita que las políticas se *omitan* por
 falta de espacio — no sustituye la robustez del propio modelo.
 
 ---
 
-## Roadmap a v0.4
+## Estado v0.4 y próximos pasos
 
-Detalle en [`ccdd_spec_v0.3.md` §7](ccdd_spec_v0.3.md): tokenizador real, caducidad/revocación de
-atestaciones, aislamiento estructural de slots `dynamic` (§6.5), y rotación de claves de revisor. La
-capa de rigor (firma, gobernanza, quórum) ya está implementada y probada en la referencia; el
-asistente LLM (`draft`, `review_assist`) está implementado y demostrado manualmente (fuera de la
-suite determinista, por ser no-determinista).
+Detalle en [`ccdd_spec_v0.4.md` §7–§8](ccdd_spec_v0.4.md): tokenizador real (`tiktoken`),
+caducidad UTC y revocación criptográfica de atestaciones (`revoked.json`), historial multi-turno +
+*cache breakpoints*, aislamiento estructural de slots `dynamic`/`runtime`, orquestador CI (`ci_gate.py`)
+y panel consultivo en frío (`goldfish_runner.py`). El asistente LLM local (`draft`, `review_assist`,
+`goldfish_runner`) está fuera de la suite determinista, por ser no-determinista.
 
 ---
 

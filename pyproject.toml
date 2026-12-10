@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccdd"
+version = "0.4.0"
+description = "Context Contract-Driven Development (CCDD) v0.4.0 reference implementation, CI gate and advisory EGM Goldfish runner"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "pyyaml>=6.0",
+  "jsonschema>=4.20",
+  "cryptography>=42.0",
+]
+
+[project.optional-dependencies]
+tiktoken = ["tiktoken>=0.7"]
+
+[project.scripts]
+ccdd = "ccdd_reference.ccdd:main"
+ccdd-ci-gate = "ccdd_reference.ci_gate:main"
+ccdd-goldfish = "ccdd_reference.goldfish_runner:main"
+
+[tool.setuptools]
+packages = ["ccdd_reference"]
+
+[tool.setuptools.package-data]
+ccdd_reference = ["ccdd_context.schema.json"]

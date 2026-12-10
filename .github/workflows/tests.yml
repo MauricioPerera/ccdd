@@ -14,10 +14,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install pyyaml jsonschema cryptography
+        run: pip install pyyaml jsonschema cryptography tiktoken
       - name: Run reference test suite
         working-directory: ccdd_reference
         run: python run_tests.py        # invocación canónica única (ver run_tests.py); el meta-test deriva su conteo de la misma fuente
+      - name: Verify package installation and CLI smoke check
+        run: |
+          pip install --no-deps -e .
+          ccdd spec >/dev/null
 
   # Humo del POC de gobierno (examples/okf-integration): el CI del nucleo no
   # regresiona el ejemplo, asi que un drift en hashes/firmas/freshness pasaria
@@ -35,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install pyyaml jsonschema cryptography
+        run: pip install pyyaml jsonschema cryptography tiktoken
       - name: ccdd lint del ejemplo
         run: |
           set -e

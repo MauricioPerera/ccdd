@@ -1,14 +1,17 @@
-# CCDD — Implementación de referencia (v0.3)
+# CCDD — Implementación de referencia (v0.4)
 
 Implementación mínima y auditable que vuelve **demostrable** la especificación
-[`../ccdd_spec_v0.3.md`](../ccdd_spec_v0.3.md). No es producción: el tokenizador
-es una aproximación (`chars/4`) y `summarize` recorta en vez de invocar un LLM.
-El objetivo es probar que las cláusulas normativas son ejecutables, no ser eficiente.
+[`../ccdd_spec_v0.4.md`](../ccdd_spec_v0.4.md). Soporta tokenizador real (`tiktoken`, con
+fallback `chars/4` vía `--tokenizer chars4`); `summarize` recorta en vez de invocar un LLM.
+El objetivo es probar que las cláusulas normativas son ejecutables y auditables.
 
 ## Requisitos
 ```
 pip install pyyaml jsonschema      # L1 / L2 / L3
-pip install cryptography           # solo para keygen / attest / verificación de firma (v0.3)
+pip install cryptography           # keygen / attest / revoke / verificación de firma
+pip install tiktoken               # tokenizador real por defecto (opcional; fallback chars4)
+# o instalando como paquete editable desde la raíz del repo:
+pip install ".[tiktoken]"
 ```
 
 ## Uso
@@ -118,7 +121,7 @@ como regresión. Por eso el LLM **informa pero no decide**, y el gate exige la f
 
 ## Tests
 
-Suite con `unittest` (stdlib). 62 tests <!-- ccdd:test-count=62 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3-track + hardening adversario,
+Suite con `unittest` (stdlib). 81 tests <!-- ccdd:test-count=81 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3 + hardening adversario + v0.4/CI/Goldfish + empaquetado CLI,
 incluida la firma de atestaciones y la defensa contra suplantación) que mapean cada escenario
 a una cláusula de la spec:
 
@@ -152,11 +155,16 @@ registro de revisores (auto-registro bloqueado / cambio atestado / génesis).
 ## Mapa de archivos
 
 ```
-ccdd.py                               CLI: init (scaffold) + lint (L1) + diff (L2) + keygen/attest (v0.3) + assemble (L3)
-                                      + export (a openai/anthropic/text) + spec (catálogo de reglas)
+ccdd.py                               CLI: init (scaffold) + lint (L1) + diff (L2) + keygen/attest/revoke (v0.4) + assemble (L3)
+                                      + export (a openai/anthropic/text, --history, --cache-control) + spec (catálogo de reglas)
                                       reviewers.json (claves públicas, versionado) lo genera keygen;
                                       attestations.json (firmadas, versionado) lo genera attest;
+                                      revoked.json (revocaciones, versionado) lo genera revoke;
                                       *.key (claves privadas) NO se versiona
+ci_gate.py                            orquestador determinista L1 -> L2 -> L3 + paquete frío Goldfish (`ccdd-ci-gate`)
+goldfish_runner.py                    ejecutor advisory multi-persona EGM Goldfish (`ccdd-goldfish`)
+__init__.py / ccdd_context.schema.json paquete instalable vía `pyproject.toml` (`ccdd`, `ccdd-ci-gate`, `ccdd-goldfish`)
+contracts/goldfish-auditor/           contrato de aislamiento para auditoría en frío EGM Goldfish
 contracts/support-agent/              contrato base (la "baseline")
   context.yaml                        el contrato de contexto
   env.txt / system.txt / policies.txt slots estáticos (firmados)
@@ -180,7 +188,5 @@ inputs_codereview.json                entradas runtime — code-review-agent
   El debilitamiento de una política por *reescritura* se resuelve con atestación humana firmada (no
   con un LLM en el gate).
 - `summarize` recorta, no resume con LLM (declarado no-determinista en §6).
-- El "tokenizador" es aproximado (`chars/4`); enchufar uno real no cambia la lógica.
-- El quórum **M-de-N** (`review_quorum` por slot, `__quorum__` para el registro) ya está; el
-  **génesis** del registro de revisores no tiene trust anchor (bootstrap): debe auditarse fuera de banda.
-- Falta: tokenizador real, caducidad temporal/revocación explícita de atestaciones.
+- El tokenizador por defecto usa `tiktoken` (`cl100k_base`) con fallback explícito `chars4` (`--tokenizer`).
+- El quórum **M-de-N** (`review_quorum` por slot, `__quorum__` para el registro), la caducidad UTC firmada (`--expires-days`/`--expires-at`) y la revocación (`revoke` / `revoked.json`) ya están implementados; el **génesis** del registro de revisores no tiene trust anchor (bootstrap): debe auditarse fuera de banda.

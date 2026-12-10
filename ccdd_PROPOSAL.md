@@ -6,7 +6,7 @@ contexto que recibe el LLM como un contrato híbrido: declarado, versionado y ve
 > Como TDD pone el test primero y SDD pone la especificación primero, **CCDD pone el contrato de
 > contexto primero.**
 
-Estado: v0.3 (Draft) · implementación de referencia ejecutable · **62 tests verdes** · validada en 2 dominios. <!-- ccdd:test-count=62 -->
+Estado: v0.4 (Draft) · implementación de referencia ejecutable · **81 tests verdes** · validada en 2 dominios. <!-- ccdd:test-count=81 -->
 
 ---
 
@@ -92,17 +92,17 @@ y generalizable. CCDD es el hermano *conductual* de ese enfoque *visual*.
 
 1. **Probarlo:** clonar la referencia, correr `lint / diff / assemble / export` sobre los contratos
    de ejemplo (5 minutos, ver Quickstart en [`README.md`](README.md)).
-2. **Discutir la especificación:** [`ccdd_spec_v0.3.md`](ccdd_spec_v0.3.md) es un Draft — los niveles
+2. **Discutir la especificación:** [`ccdd_spec_v0.4.md`](ccdd_spec_v0.4.md) es un Draft — los niveles
    de conformidad, las 9 reglas del gate y el modelo de gobernanza están abiertos a crítica.
 3. **Romperlo:** la mejor contribución es una **revisión adversaria** independiente — un bypass del
    gate que no hayamos cubierto.
-4. **Roadmap a v0.4:** tokenizador real, caducidad/revocación de atestaciones, rotación de claves.
+4. **Extender v0.4:** nuevos proveedores/evaluadores para el panel consultivo en frío y contratos adicionales.
 
 ## Mapa de lectura
 
 | Para… | Leer |
 | :--- | :--- |
 | entender *por qué* | [`ccdd_workflow.md`](ccdd_workflow.md) (manifiesto) |
-| *implementar* | [`ccdd_spec_v0.3.md`](ccdd_spec_v0.3.md) + [`ccdd_context.schema.json`](ccdd_context.schema.json) |
+| *implementar* | [`ccdd_spec_v0.4.md`](ccdd_spec_v0.4.md) + [`ccdd_context.schema.json`](ccdd_context.schema.json) |
 | *verlo correr* | [`ccdd_reference/`](ccdd_reference/) |
 | el *cómo se construyó* (lecciones) | [`ccdd_FINDINGS.md`](ccdd_FINDINGS.md) |
