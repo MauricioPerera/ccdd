@@ -1,7 +1,23 @@
 # CCDD — Changelog
 
 Formato: cada versión lista cambios de la **especificación** y de la **implementación de
-referencia**. La spec publicada es `ccdd_spec_v0.3.md` (v0.1 y v0.2 se conservan como histórico).
+referencia**. La spec publicada es `ccdd_spec_v0.4.md` (v0.1, v0.2 y v0.3 se conservan como histórico).
+
+---
+
+## v0.4 — Draft
+
+### Especificación (`ccdd_spec_v0.4.md`)
+- **§5.1 / §5.2 (`R4`, `R5`, `R6`, `R7`, `R9`):** tokenizador real registrado en ensamblado, `expected-hashes.json` obligatorio, `safe_path`, warning `runtime-in-critical-zone`, `R5` ampliada a `runtime` y orden YAML, `R6` fail-closed, `R7` cubriendo `revoked.json` (`__revoked__`) y `R9` con `guardrail_fingerprint` (`__guardrail__:<id>`).
+- **§5.3 (`export`, multi-turno y *cache breakpoints*):** `export` ejecuta guardrails fail-closed, aísla `dynamic`/`runtime` fuera de `system` (`<untrusted_slot>` / `<runtime_slot>`), neutraliza `<<...>>` y `</...>`, soporta historial previo (`--history`, restringido a `user`/`assistant`) y `--cache-control`.
+- **§5.5 (`expires_at` y `revoke`):** caducidad UTC opcional firmada en Ed25519 (`:exp=...`, evaluada con `--now` en `diff`) y revocación criptográfica en `revoked.json`.
+- **§6.2:** nuevas amenazas cubiertas **C12–C15**.
+
+### Implementación de referencia y ecosistema
+- **`ccdd.py` v0.4.0:** tokenizador enchufable (`--tokenizer auto|tiktoken|chars4`, `CCDD_TOKENIZER`) con truncamiento seguro UTF-8, `revoke`, `--expires-days`/`--expires-at`, `--now`, `--history`, `--cache-control` y catálogo `spec` v0.4.0.
+- **`ci_gate.py`:** orquestador determinista `L1 -> L2 -> L3` con 0 LLMs que prepara el paquete frío (`goldfish-packet.json` / `goldfish-prompt.txt`) únicamente cuando falta firma humana (`NEEDS_HUMAN_ATTESTATION`).
+- **`goldfish_runner.py`:** ejecutor consultivo multi-persona (`egm-design` + `egm-comprehension`, compatible OpenAI/LM Studio/Ollama y `--provider mock`, degradación a `UNKNOWN`, `advisory_only: true`).
+- **15 tests nuevos** en `ccdd_reference/tests/test_ccdd_v04.py` (total: 77 tests).
 
 ---
 

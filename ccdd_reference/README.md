@@ -118,7 +118,7 @@ como regresión. Por eso el LLM **informa pero no decide**, y el gate exige la f
 
 ## Tests
 
-Suite con `unittest` (stdlib). 62 tests <!-- ccdd:test-count=62 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3-track + hardening adversario,
+Suite con `unittest` (stdlib). 77 tests <!-- ccdd:test-count=77 --> (L1/L2/L3 + validación N=2 + features v0.2/v0.3 + hardening adversario + v0.4/CI/Goldfish,
 incluida la firma de atestaciones y la defensa contra suplantación) que mapean cada escenario
 a una cláusula de la spec:
 
