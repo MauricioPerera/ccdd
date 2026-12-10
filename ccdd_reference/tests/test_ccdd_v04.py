@@ -213,6 +213,16 @@ class TestCCDDv04(unittest.TestCase):
         self.assertIn("RECENT_U", contents)
         self.assertIn("RECENT_A", contents)
 
+        user_tail_h = self.tmp / "user_tail_h.json"
+        user_tail_h.write_text(json.dumps([{"role": "user", "content": "TURNO_PREV_U"}]), encoding="utf-8")
+        c_ant, out_ant = run_fn(ccdd.cmd_export, self.base, "anthropic", inp, history_path=user_tail_h)
+        self.assertEqual(c_ant, 0)
+        ant_msgs = json.loads(out_ant)["messages"]
+        for a, b in zip(ant_msgs, ant_msgs[1:]):
+            self.assertNotEqual(a["role"], b["role"])
+        self.assertEqual(len(ant_msgs), 1)
+        self.assertIn("TURNO_PREV_U\n\n<", ant_msgs[0]["content"])
+
     def test_export_multi_turn_history_enforces_guardrails(self):
         inp = self.tmp / "in.json"
         inp.write_text('{"memory": "", "rag": "ok", "user_message": "hola"}', encoding="utf-8")
@@ -330,6 +340,18 @@ class TestCIGate(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0)
         self.assertEqual(json.loads((out_ok / "ci-result.json").read_text(encoding="utf-8"))["status"], "PASS")
+
+        import ci_gate  # noqa: E402
+        head_rev = self.tmp / "head_rev_diff"
+        shutil.copytree(self.base, head_rev)
+        (head_rev / "revoked.json").write_text('{"revoked_reviewers": ["alice"]}\n', encoding="utf-8")
+        cdiff = ci_gate.build_candidate_diff(self.base, head_rev)
+        self.assertIn("=== DIFF revoked.json ===", cdiff)
+        cmds = ci_gate.extract_attest_commands(
+            ["lista de revocaciones (revoked.json) modificada: atestación insuficiente"],
+            "head",
+        )
+        self.assertEqual(cmds, ["ccdd attest head __revoked__ --reviewer <nombre> --key <privada>"])
 
 
 class TestGoldfishRunner(unittest.TestCase):

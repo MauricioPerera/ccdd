@@ -776,6 +776,15 @@ def cmd_export(
         if cache_control:
             out["prompt_cache_key"] = f"{c['name']}:{sha256(system_text)[:16]}"
     elif fmt in ("anthropic", "anthropic-messages"):
+        merged_messages: list[dict] = []
+        for msg in messages:
+            if merged_messages and merged_messages[-1]["role"] == msg["role"]:
+                if merged_messages[-1]["content"] and msg["content"]:
+                    merged_messages[-1]["content"] = f"{merged_messages[-1]['content']}\n\n{msg['content']}"
+                elif msg["content"]:
+                    merged_messages[-1]["content"] = msg["content"]
+            else:
+                merged_messages.append({"role": msg["role"], "content": msg["content"]})
         if cache_control:
             sys_blocks = [{"type": "text", "text": p} for p in sys_parts]
             if sys_blocks:
@@ -783,7 +792,7 @@ def cmd_export(
             sys_field = sys_blocks
         else:
             sys_field = system_text
-        out = {"model": model, "system": sys_field, "messages": messages}
+        out = {"model": model, "system": sys_field, "messages": merged_messages}
     else:
         print(f"formato desconocido: {fmt} (usa openai | anthropic | text)")
         return 1

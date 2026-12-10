@@ -114,6 +114,12 @@ def build_candidate_diff(baseline_dir: Path, head_dir: Path) -> str:
         rdiff = _unified_diff(base_reg, head_reg, "baseline/reviewers.json", "head/reviewers.json")
         parts.append(f"=== DIFF reviewers.json ===\n{rdiff.rstrip()}")
 
+    base_rev = _read_text_safe(baseline_dir / "revoked.json")
+    head_rev = _read_text_safe(head_dir / "revoked.json")
+    if base_rev != head_rev:
+        rvdiff = _unified_diff(base_rev, head_rev, "baseline/revoked.json", "head/revoked.json")
+        parts.append(f"=== DIFF revoked.json ===\n{rvdiff.rstrip()}")
+
     return "\n\n".join(parts) + "\n"
 
 
@@ -130,6 +136,8 @@ def extract_attest_commands(regressions: list[str], head_label: str) -> list[str
                 cmds.append(f"ccdd attest {head_label} {m_slot.group(1)} --reviewer <nombre> --key <privada>")
             elif "registro de revisores" in r:
                 cmds.append(f"ccdd attest {head_label} __reviewers__ --reviewer <nombre> --key <privada>")
+            elif "lista de revocaciones" in r or "revoked.json" in r:
+                cmds.append(f"ccdd attest {head_label} __revoked__ --reviewer <nombre> --key <privada>")
             else:
                 m_g = re.search(r"(__guardrail__:[^\s]+)", r)
                 if m_g:

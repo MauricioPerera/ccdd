@@ -1,14 +1,17 @@
-# CCDD — Implementación de referencia (v0.3)
+# CCDD — Implementación de referencia (v0.4)
 
 Implementación mínima y auditable que vuelve **demostrable** la especificación
-[`../ccdd_spec_v0.3.md`](../ccdd_spec_v0.3.md). No es producción: el tokenizador
-es una aproximación (`chars/4`) y `summarize` recorta en vez de invocar un LLM.
-El objetivo es probar que las cláusulas normativas son ejecutables, no ser eficiente.
+[`../ccdd_spec_v0.4.md`](../ccdd_spec_v0.4.md). Soporta tokenizador real (`tiktoken`, con
+fallback `chars/4` vía `--tokenizer chars4`); `summarize` recorta en vez de invocar un LLM.
+El objetivo es probar que las cláusulas normativas son ejecutables y auditables.
 
 ## Requisitos
 ```
 pip install pyyaml jsonschema      # L1 / L2 / L3
-pip install cryptography           # solo para keygen / attest / verificación de firma (v0.3)
+pip install cryptography           # keygen / attest / revoke / verificación de firma
+pip install tiktoken               # tokenizador real por defecto (opcional; fallback chars4)
+# o instalando como paquete editable desde la raíz del repo:
+pip install ".[tiktoken]"
 ```
 
 ## Uso
@@ -185,7 +188,5 @@ inputs_codereview.json                entradas runtime — code-review-agent
   El debilitamiento de una política por *reescritura* se resuelve con atestación humana firmada (no
   con un LLM en el gate).
 - `summarize` recorta, no resume con LLM (declarado no-determinista en §6).
-- El "tokenizador" es aproximado (`chars/4`); enchufar uno real no cambia la lógica.
-- El quórum **M-de-N** (`review_quorum` por slot, `__quorum__` para el registro) ya está; el
-  **génesis** del registro de revisores no tiene trust anchor (bootstrap): debe auditarse fuera de banda.
-- Falta: tokenizador real, caducidad temporal/revocación explícita de atestaciones.
+- El tokenizador por defecto usa `tiktoken` (`cl100k_base`) con fallback explícito `chars4` (`--tokenizer`).
+- El quórum **M-de-N** (`review_quorum` por slot, `__quorum__` para el registro), la caducidad UTC firmada (`--expires-days`/`--expires-at`) y la revocación (`revoke` / `revoked.json`) ya están implementados; el **génesis** del registro de revisores no tiene trust anchor (bootstrap): debe auditarse fuera de banda.
