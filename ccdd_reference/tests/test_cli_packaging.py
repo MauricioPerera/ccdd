@@ -104,6 +104,13 @@ class TestCLIPackaging(unittest.TestCase):
         wf_path = REPO_ROOT / ".github" / "workflows" / "ccdd-egm-gate.yml"
         self.assertTrue(wf_path.exists())
         wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+        for step in wf["jobs"]["ccdd-egm-gate"]["steps"]:
+            if_expr = str(step.get("if", ""))
+            self.assertNotIn(
+                "secrets.",
+                if_expr,
+                f"GitHub Actions prohíbe 'secrets.*' en step if: ({step.get('name')}): {if_expr}",
+            )
         triggers = wf.get("on") or wf.get(True)
         inputs = triggers["workflow_dispatch"]["inputs"]
         baseline_rel = inputs["baseline_dir"]["default"]
